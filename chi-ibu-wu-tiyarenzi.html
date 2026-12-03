@@ -1,0 +1,1754 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>赤い部屋チャレンジ</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "MS PGothic", "ＭＳ Ｐゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+        overflow: hidden;
+        background: #000;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #frame {
+        display: flex; flex-direction: column; height: 100dvh;
+        position: relative;
+        border-radius: 22px / 26px;
+        overflow: hidden;
+        box-shadow: inset 0 0 60px rgba(0,0,0,.55), inset 0 0 140px rgba(0,0,0,.35);
+      }
+
+      /* ============ VHS / CRT フィルター ============ */
+      #crt {
+        position: absolute; inset: 0; z-index: 900; pointer-events: none;
+        border-radius: 22px / 26px;
+        background:
+          radial-gradient(ellipse 120% 105% at 50% 50%, transparent 62%, rgba(0,0,0,.28) 88%, rgba(0,0,0,.62) 100%);
+        box-shadow: inset 0 0 90px rgba(0,0,0,.5), inset 0 0 18px rgba(0,0,0,.35);
+        overflow: hidden;
+      }
+      #crt::before {
+        content: ""; position: absolute; inset: 0;
+        background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px);
+        mix-blend-mode: multiply;
+      }
+      #crt::after {
+        content: ""; position: absolute; left: 0; right: 0; height: 90px; top: -90px;
+        background: linear-gradient(180deg, transparent, rgba(255,255,255,.07) 45%, rgba(255,255,255,.13) 55%, transparent);
+        animation: vhs-track 7s linear infinite;
+      }
+      @keyframes vhs-track { 0% { top: -15%; } 100% { top: 110%; } }
+      .vhs-noise {
+        position: absolute; inset: -40px; opacity: .05; pointer-events: none;
+        background-image: repeating-linear-gradient(90deg, #fff 0 2px, #000 2px 4px, #888 4px 5px, transparent 5px 9px);
+        animation: vhs-jitter .45s steps(3) infinite;
+      }
+      @keyframes vhs-jitter { 0% { transform: translate(0,0); } 33% { transform: translate(-14px,4px); } 66% { transform: translate(10px,-3px); } 100% { transform: translate(0,0); } }
+      #desktop { filter: saturate(1.12) contrast(1.04); }
+
+      /* ============ デスクトップ（ブルースクリーン色 #0000AA） ============ */
+      #desktop {
+        position: relative;
+        flex: 1;
+        background: #0000aa;
+        overflow: hidden;
+      }
+      .desk-icons { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 14px; z-index: 1; pointer-events: none; }
+      /* デスクトップアイコンは壁紙のすぐ上（最背面）に常時固定する。
+         ログイン画面・赤いポップアップ・広告・ダイアログ・結果画面・図鑑など
+         すべてのウィンドウ類（z-index 5以上）より必ず背面にし、前面化はしない。
+         覆われていない部分では、ログイン後これまでどおりクリックできる。 */
+      #desktop:not(.logged-in) button.desk-icon { pointer-events: none; }
+      .desk-icon { width: 76px; text-align: center; color: #fff; font-size: 11px; text-shadow: 1px 1px 2px rgba(0,0,0,.7); line-height: 1.3; }
+      .desk-icon .ic { font-size: 30px; display: block; margin-bottom: 2px; filter: drop-shadow(1px 2px 1px rgba(0,0,0,.4)); }
+      button.desk-icon { background: none; border: none; font-family: inherit; cursor: pointer; padding: 4px 2px; pointer-events: auto; position: relative; z-index: auto; }
+      button.desk-icon:focus-visible { outline: 1px dotted #fff; outline-offset: 2px; }
+      button.desk-icon:active .ic { transform: translateY(1px); }
+      .desk-icon .end-count { display: inline-block; margin-top: 3px; background: #c0c0c0; color: #000; font-size: 10px; font-weight: bold; padding: 1px 7px; text-shadow: none; box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff; }
+      #popup-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+      #popup-layer .popup { pointer-events: auto; }
+      #fx-layer { position: absolute; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+
+      /* ============ タスクバー ============ */
+      #taskbar {
+        height: 46px; flex: none;
+        background: #c0c0c0;
+        border-top: 2px solid #dfdfdf;
+        box-shadow: 0 -1px 0 #fff;
+        display: flex; align-items: center; gap: 8px; padding: 4px 8px;
+        z-index: 200; position: relative;
+      }
+      .start-btn {
+        display: flex; align-items: center; gap: 6px;
+        font-weight: bold; font-size: 14px; padding: 4px 12px 4px 8px; min-height: 36px;
+        background: #c0c0c0; border: none; cursor: pointer;
+        box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+      }
+      .start-btn:active { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080; }
+      .task-item {
+        flex: 1; max-width: 240px; font-size: 12px; padding: 5px 8px; min-height: 32px;
+        display: flex; align-items: center; gap: 6px;
+        background: #c0c0c0;
+        box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+        white-space: nowrap; overflow: hidden;
+      }
+      .tray {
+        margin-left: auto; display: flex; align-items: center; gap: 12px;
+        font-size: 12px; padding: 5px 10px; min-height: 32px;
+        box-shadow: inset -1px -1px #fff, inset 1px 1px #808080;
+      }
+      .tray .cnt { font-weight: bold; color: #800000; }
+
+      /* ============ Win98 ウィンドウ共通 ============ */
+      .win {
+        background: #c0c0c0; padding: 3px;
+        box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf, 4px 4px 14px rgba(0,0,0,.35);
+      }
+      .titlebar {
+        display: flex; align-items: center; gap: 6px;
+        background: linear-gradient(90deg, #000080, #1084d0);
+        color: #fff; font-weight: bold; font-size: 13px;
+        padding: 4px 4px 4px 8px; min-height: 28px;
+      }
+      .titlebar .ttl { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .titlebar.inactive { background: linear-gradient(90deg, #808080, #b5b5b5); }
+      .x-btn {
+        flex: none; width: 34px; height: 30px; min-height: 30px;
+        background: #c0c0c0; border: none; cursor: pointer;
+        font-family: inherit; font-size: 15px; font-weight: bold; color: #000; line-height: 1;
+        box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+        display: flex; align-items: center; justify-content: center; padding: 0;
+      }
+      .x-btn:active { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080; }
+      .win-btn {
+        background: #c0c0c0; border: none; cursor: pointer;
+        font-family: inherit; font-size: 14px; padding: 7px 22px; min-height: 38px;
+        box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+      }
+      .win-btn:active { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080; }
+      .win-btn.primary { font-weight: bold; outline: 1px solid #000; outline-offset: -4px; }
+      .inset-box {
+        background: #fff; padding: 10px;
+        box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+      }
+      .txt-input {
+        width: 100%; font-family: inherit; font-size: 16px; padding: 7px 8px;
+        border: none; background: #fff;
+        box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+      }
+      .txt-input:focus { outline: 1px dotted #000; outline-offset: -3px; }
+
+      /* ============ ログイン画面 ============ */
+      #login-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 60; padding: 14px; }
+      #login-win { width: 340px; max-width: 94vw; }
+      #login-win .body { padding: 16px 16px 14px; }
+      #login-win .logo { text-align: center; margin-bottom: 10px; }
+      #login-win .logo .winlogo { font-size: 15px; color: #444; letter-spacing: .06em; }
+      #login-win .logo .winlogo b { font-size: 22px; color: #000; }
+      #login-win .logo .edition { color: #800000; font-weight: bold; font-size: 13px; margin-top: 2px; }
+      #login-win label { font-size: 13px; display: block; margin: 12px 0 5px; }
+      #login-win .hint { font-size: 11px; color: #444; margin-top: 8px; line-height: 1.6; }
+      #login-win .btnrow { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+      .err-text { color: #c00000; font-size: 12px; min-height: 16px; margin-top: 6px; }
+
+      /* ============ 赤いポップアップ（参照画像デザイン：濃紺タイトルバー＋真っ赤な本体＋黒明朝） ============ */
+      .popup { position: absolute; width: 340px; max-width: 88vw; z-index: 10; animation: pop-in .13s steps(2) both; }
+      @keyframes pop-in { from { transform: scale(.92); } to { transform: scale(1); } }
+      .popup .titlebar { background: #00004d; color: #efe9d2; font-weight: normal; letter-spacing: .04em; }
+      .popup .titlebar .win-btns { display: flex; gap: 3px; flex: none; }
+      .popup .red-body {
+        background: #e60012;
+        color: #000; text-align: center;
+        padding: 30px 16px 28px;
+        position: relative;
+        overflow: hidden;
+      }
+      .popup .q-text {
+        font-family: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Mincho", "YuMincho", "MS PMincho", "ＭＳ Ｐ明朝", serif;
+        font-size: 25px; font-weight: 600; line-height: 1.55; color: #000; word-break: keep-all;
+      }
+      .popup .q-text.is-long { font-size: 20px; white-space: nowrap; letter-spacing: -.01em; }
+      .popup .q-text.is-single { white-space: nowrap; }
+      /* 本家END：増殖後に中央に出る大きめポップアップ（増殖窓を含む全要素より最前面） */
+      #honke-big {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: 520px; max-width: 94vw; z-index: 850; pointer-events: none; animation: none;
+      }
+      #honke-big .red-body { padding: 44px 18px 40px; }
+      #honke-big .q-text { font-size: clamp(21px, 6.2vw, 36px); white-space: nowrap; }
+      .popup .q-text .accent { color: #000; }
+      /* ひび割れ（増殖フェーズでのみ付く） */
+      .popup.cracked .red-body::before {
+        content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 160' preserveAspectRatio='none'%3E%3Cpath d='M102 0 L97 26 L104 48 L94 74 L101 98 L93 124 L99 160' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3Cpath d='M101 52 L124 66 L141 63' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Cpath d='M96 96 L74 110 L58 108' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
+        background-size: 100% 100%;
+      }
+      .popup.cracked .red-body::after {
+        content: ""; position: absolute; left: 0; bottom: 0; width: 46%; height: 34%; pointer-events: none; z-index: 2;
+        background: #000;
+        clip-path: polygon(0 38%, 12% 52%, 24% 44%, 36% 60%, 50% 55%, 63% 72%, 78% 74%, 92% 88%, 100% 100%, 0 100%);
+      }
+      .popup.cracked .q-text { position: relative; z-index: 1; }
+      /* 本物の✕が本体側に出る場合 */
+      .real-x-body { position: absolute !important; z-index: 5; }
+      .popup.shake { animation: shake .3s linear; }
+      @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-7px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(4px)} }
+      .popup.mini { width: 196px; }
+      .popup.mini .q-text { font-size: 12.5px; white-space: nowrap; letter-spacing: -.02em; }
+      .popup.mini .red-body { padding: 14px 8px 12px; }
+      .popup.mini .titlebar { font-size: 11px; min-height: 24px; }
+      .popup.mini .x-btn { width: 30px; height: 26px; min-height: 26px; font-size: 12px; }
+      /* ===== ギミック用クラス ===== */
+      .popup.g-wobble { animation: pop-in .13s steps(2) both, wobble 1.6s ease-in-out .2s infinite; }
+      @keyframes wobble { 0%,100% { transform: rotate(-2.4deg); } 50% { transform: rotate(2.4deg); } }
+      .popup.g-blink { animation: pop-in .13s steps(2) both, blinkpop 1.1s steps(2) infinite; }
+      @keyframes blinkpop { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+      .popup.g-flip { transform: rotate(180deg); animation: pop-in-flip .13s steps(2) both; }
+      @keyframes pop-in-flip { from { transform: scale(.92) rotate(180deg); } to { transform: scale(1) rotate(180deg); } }
+      .popup.g-bounce { animation: pop-in .13s steps(2) both, bouncepop .7s ease-in-out .2s infinite; }
+      @keyframes bouncepop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-13px); } }
+      .popup.g-vibrate { animation: pop-in .13s steps(2) both, vib .12s linear .2s infinite; }
+      @keyframes vib { 0%,100% { transform: translate(0,0); } 25% { transform: translate(1.6px,-1.2px); } 75% { transform: translate(-1.6px,1.2px); } }
+      .popup.g-tilt { transform: rotate(-8deg); animation: pop-in-tilt .13s steps(2) both; }
+      @keyframes pop-in-tilt { from { transform: scale(.92) rotate(-8deg); } to { transform: scale(1) rotate(-8deg); } }
+      .popup.g-mirror .red-body { transform: scaleX(-1); }
+      .popup.g-dark .red-body { background: #9e000c; }
+      .popup.g-giant { width: 430px; }
+      .popup.g-giant .q-text { font-size: 32px; }
+      .popup.g-narrow { width: 140px; }
+      .popup.g-narrow .red-body { min-height: 300px; display: flex; align-items: center; justify-content: center; padding: 26px 8px; }
+      .popup.g-narrow .q-text { font-size: 19px; }
+      .popup .x-btn.x-fading { animation: xfade 1s steps(2) infinite; }
+      @keyframes xfade { 0%,100% { opacity: 1; } 50% { opacity: .12; } }
+      .popup .x-btn.x-hidden { visibility: hidden; }
+
+      /* 極小✖（視覚だけ小さい。本体は押し間違いやすい） */
+      .x-btn.tiny-x { width: 34px; height: 30px; background: transparent; box-shadow: none; }
+      .x-btn.tiny-x span {
+        width: 11px; height: 11px; font-size: 9px; line-height: 11px; text-align: center;
+        background: #c0c0c0; display: block;
+        box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff;
+      }
+      /* ニセ✖ */
+      .fake-x {
+        position: absolute; width: 38px; height: 36px; min-height: 36px;
+        background: #c0c0c0; border: none; cursor: pointer; z-index: 3;
+        font-family: inherit; font-size: 14px; font-weight: bold; color: #000;
+        box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+        display: flex; align-items: center; justify-content: center; padding: 0;
+      }
+      .fake-x.faded { opacity: .55; }
+      .fake-x.small { width: 30px; height: 28px; min-height: 28px; font-size: 11px; }
+
+      /* ============ 広告ポップアップ ============ */
+      #ad-pop {
+        position: absolute; right: 8px; bottom: 0; z-index: 30;
+        width: 322px; max-width: 92vw;
+        transform: translateY(110%);
+        transition: transform .55s cubic-bezier(.2,.9,.3,1);
+      }
+      #ad-pop.show { transform: translateY(0); }
+      #ad-pop .titlebar { background: linear-gradient(90deg, #7a007a, #d000d0); }
+      .ad-body {
+        background: #fdfdfd; color: #000; text-align: center;
+        padding: 16px 12px 14px; cursor: pointer; position: relative; overflow: hidden;
+      }
+      .ad-body .ad-star { font-size: 12px; letter-spacing: .3em; color: #000; font-weight: bold; }
+      .ad-body .ad-main { font-size: 19px; font-weight: bold; line-height: 1.45; margin: 6px 0; color: #000; }
+      .ad-body .ad-main .yen { color: #000; text-decoration: underline; }
+      .ad-body .ad-btn {
+        display: inline-block; margin-top: 8px; background: #ff00a8; color: #000; font-weight: bold;
+        font-size: 15px; padding: 9px 20px; border-radius: 20px;
+        box-shadow: 0 3px 0 #a8006e;
+        animation: blinkbtn 1s steps(2) infinite;
+      }
+      @keyframes blinkbtn { 50% { filter: brightness(1.35); } }
+      .ad-body .ad-note { font-size: 10px; color: #666; margin-top: 8px; }
+
+      /* ============ オーバーレイ演出 ============ */
+      .overlay {
+        position: absolute; inset: 0; z-index: 80;
+        display: none; align-items: center; justify-content: center; padding: 14px;
+      }
+      .overlay.show { display: flex; }
+      .overlay .win { width: 360px; max-width: 94vw; }
+      .overlay .body { padding: 18px 16px 16px; text-align: center; }
+      .overlay .big { font-size: 21px; font-weight: bold; line-height: 1.55; }
+      .overlay .msg { font-size: 13px; line-height: 1.8; margin-top: 10px; color: #222; }
+      .overlay .btnrow { margin-top: 16px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+      /* 本家END：名前一覧（画面全体が赤・名前は全員黒・名前部分はスクロール可） */
+      #names-overlay { background: #e60012; flex-direction: column; padding: 0; }
+      #names-overlay .names-head {
+        width: 100%; text-align: center; color: #000; padding: 20px 14px 10px; flex: none;
+      }
+      #names-overlay .names-head .t1 { font-size: 15px; letter-spacing: .35em; color: #000; }
+      #names-overlay .names-head .t2 {
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif;
+        font-size: 24px; font-weight: bold; margin-top: 6px; color: #000;
+      }
+      #names-scroll {
+        flex: 1; width: 100%; overflow-y: auto; overflow-x: hidden; position: relative;
+        -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        scrollbar-width: thin; scrollbar-color: #000 rgba(0,0,0,.2);
+      }
+      #names-list {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+        gap: 8px 10px; padding: 14px 18px 40px;
+      }
+      #names-list div {
+        color: #000; font-size: 14px; text-align: center; letter-spacing: .06em;
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif;
+      }
+      #names-overlay .names-foot { padding: 12px 14px 20px; text-align: center; flex: none; }
+
+      /* エンディング図鑑 */
+      #endings-overlay { background: rgba(0,0,0,.45); z-index: 170; }
+      .end-list { text-align: left; margin-top: 6px; }
+      .end-row { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px dotted #808080; font-size: 14px; }
+      .end-row .end-ic { font-size: 20px; flex: none; width: 28px; text-align: center; }
+      .end-row .end-name { font-weight: bold; }
+      .end-row.locked { color: #777; }
+      .end-row.locked .end-name { font-weight: normal; letter-spacing: .2em; }
+      .end-row .end-tag { margin-left: auto; flex: none; font-size: 10px; font-weight: bold; background: #800000; color: #fff; padding: 2px 8px; letter-spacing: .1em; }
+      .end-row.locked .end-tag { background: #c0c0c0; color: #555; box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff; }
+
+      /* 釣られEND：怪しいページ */
+      #tsuri-overlay { background: #fff; flex-direction: column; padding: 0; }
+      .tsuri-inner { max-width: 520px; width: 100%; margin: auto; text-align: center; padding: 30px 18px; }
+      .tsuri-inner .congrats { font-size: 30px; font-weight: bold; color: #ff00a8; line-height: 1.4; }
+      .tsuri-inner .rainbow { height: 8px; margin: 16px 0; background: linear-gradient(90deg, red, orange, yellow, green, blue, violet); }
+      .tsuri-inner p { font-size: 14px; line-height: 1.9; color: #333; }
+      .tsuri-inner .fake-form { border: 3px dashed #ff00a8; padding: 14px; margin: 16px 0; font-size: 13px; color: #888; background: #fff8fd; line-height: 1.8; }
+
+      /* 結果画面 */
+      #result-overlay { background: rgba(0,0,0,.45); }
+      .end-badge {
+        display: inline-block; background: #800000; color: #fff; font-size: 12px; font-weight: bold;
+        padding: 4px 14px; letter-spacing: .2em; margin-bottom: 10px;
+      }
+      .stats-table { width: 100%; margin-top: 14px; font-size: 13px; border-collapse: collapse; }
+      .stats-table td { padding: 6px 8px; text-align: left; border-bottom: 1px dotted #808080; }
+      .stats-table td:last-child { text-align: right; font-weight: bold; }
+      .share-link { text-decoration: none; color: #000; display: inline-flex; align-items: center; }
+      /* リザルト：画像つきシェアを主役にする */
+      .result-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+      .share-primary-btn {
+        width: 100%; font-size: 17px !important; font-weight: bold; min-height: 56px !important;
+        padding: 12px 14px !important; line-height: 1.35;
+        outline: 2px solid #000; outline-offset: -5px;
+      }
+      .share-primary-btn small { display: block; font-size: 11px; font-weight: normal; margin-top: 2px; }
+      .share-howto {
+        font-size: 12px; line-height: 1.7; color: #222; background: #ffffe1;
+        border: 1px solid #808080; padding: 8px 10px; text-align: left; margin: 0;
+      }
+      .share-howto b { color: #800000; }
+      .result-subrow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+      .text-only-link {
+        background: none; border: none; box-shadow: none; cursor: pointer; font-family: inherit;
+        font-size: 11px; color: #666; text-decoration: underline; padding: 4px; min-height: 28px;
+      }
+      .preview-steps {
+        text-align: left; color: #fff; font-size: 13px; line-height: 1.75; margin: 0 0 12px;
+        background: rgba(255,255,255,.12); padding: 10px 12px;
+      }
+      .preview-steps b { color: #ffe45e; }
+      .preview-textbox {
+        text-align: left; background: #fff; color: #000; font-size: 12px; line-height: 1.6;
+        white-space: pre-wrap; word-break: break-word; padding: 10px 12px; margin-top: 12px;
+        box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+      }
+      .preview-textbox .pt-label { font-size: 10px; font-weight: bold; color: #666; letter-spacing: .08em; display: block; margin-bottom: 4px; }
+
+      /* 画像保存プレビュー（スマホでカメラロール保存用） */
+      #image-preview-overlay { background: rgba(0,0,0,.88); z-index: 220; flex-direction: column; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; }
+      #image-preview-overlay.show { display: flex; }
+      #image-preview-overlay .preview-box { width: 100%; max-width: 560px; margin: auto; text-align: center; }
+      #image-preview-overlay .preview-title { color: #fff; font-size: 16px; font-weight: bold; line-height: 1.5; margin-bottom: 6px; }
+      #image-preview-overlay .preview-hint { color: #e8e8e8; font-size: 13px; line-height: 1.7; margin: 0 0 14px; }
+      #image-preview-overlay .preview-hint b { color: #fff; }
+      #result-preview-img { display: block; width: 100%; height: auto; background: #e60012; box-shadow: 0 8px 32px rgba(0,0,0,.6); -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
+      #image-preview-overlay .preview-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+
+      /* ハート（結婚END） */
+      .heart { position: absolute; color: #ff5b8f; font-size: 22px; animation: fall linear both; pointer-events: none; }
+      @keyframes fall { from { transform: translateY(-30px) rotate(0deg); opacity: 1; } to { transform: translateY(105dvh) rotate(50deg); opacity: .4; } }
+
+      .glitch-flash { animation: glitchf .09s steps(2) 3; }
+      @keyframes glitchf { 0% { filter: none; } 50% { filter: invert(1) hue-rotate(160deg); } 100% { filter: none; } }
+
+      @media (prefers-reduced-motion: reduce) {
+        .popup, .popup.shake, .ad-body .ad-btn, .glitch-flash { animation: none !important; }
+        #ad-pop { transition: none; }
+        .heart { display: none; }
+        #crt::after, .vhs-noise { animation: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="frame">
+      <div id="desktop">
+        <div class="desk-icons">
+          <div class="desk-icon" aria-hidden="true"><span class="ic">🖥️</span>マイ<br>コンピュータ</div>
+          <div class="desk-icon" aria-hidden="true"><span class="ic">🗑️</span>ごみ箱</div>
+          <div class="desk-icon" aria-hidden="true"><span class="ic">📁</span>あかいへや<br>フォルダ</div>
+          <button class="desk-icon" id="endings-icon" type="button" aria-label="回収したエンディングの一覧を開く">
+            <span class="ic">📕</span>エンディング<br>ずかん
+            <span class="end-count" id="endings-count">0 / 5</span>
+          </button>
+        </div>
+
+        <div id="popup-layer"></div>
+        <div id="fx-layer"></div>
+
+        <!-- ログイン画面 -->
+        <div id="login-wrap">
+          <div class="win" id="login-win">
+            <div class="titlebar"><span class="ttl">ログイン</span></div>
+            <div class="body">
+              <div class="logo">
+                <div class="edition">― 赤い部屋チャレンジ ―</div>
+              </div>
+              <label for="name-input">プレイヤー名:</label>
+              <input class="txt-input" id="name-input" type="text" maxlength="12" placeholder="プレイヤー名" autocomplete="off" />
+              <div class="err-text" id="login-err"></div>
+              <p class="hint">※ 未入力でも仮の名前でログインできます。</p>
+              <div class="btnrow">
+                <button class="win-btn primary" id="login-btn" type="button">ログイン</button>
+                <button class="win-btn" id="cancel-btn" type="button">キャンセル</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 広告ポップアップ -->
+        <div id="ad-pop" class="win" aria-hidden="true">
+          <div class="titlebar"><span class="ttl">★☆ お知らせ ☆★</span><button class="x-btn" id="ad-x" type="button" aria-label="広告を閉じる">✕</button></div>
+          <div class="ad-body" id="ad-body">
+            <div class="ad-star">★ 祝 ★ 祝 ★ 祝 ★</div>
+            <div class="ad-main">あなたは本日の<br><span class="yen">100,000,000円</span> 当選者です！！</div>
+            <div class="ad-btn">▶ 今すぐ受け取る ◀</div>
+            <div class="ad-note">※ 受け取り期限は本日中です　※ たぶん</div>
+          </div>
+        </div>
+
+        <!-- 汎用メッセージダイアログ -->
+        <div class="overlay" id="dialog-overlay">
+          <div class="win">
+            <div class="titlebar"><span class="ttl" id="dialog-title">メッセージ</span></div>
+            <div class="body">
+              <div class="big" id="dialog-big"></div>
+              <p class="msg" id="dialog-msg"></p>
+              <div class="btnrow"><button class="win-btn primary" id="dialog-ok" type="button">OK</button></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 本家END：名前一覧 -->
+        <div class="overlay" id="names-overlay">
+          <div class="names-head">
+            <div class="t1">― 赤 い 部 屋 ―</div>
+          </div>
+          <div id="names-scroll"><div id="names-list"></div></div>
+          <div class="names-foot">
+            <button class="win-btn primary" id="names-ok" type="button" style="visibility:hidden">閉じる</button>
+          </div>
+        </div>
+
+        <!-- エンディング図鑑 -->
+        <div class="overlay" id="endings-overlay">
+          <div class="win">
+            <div class="titlebar"><span class="ttl">エンディングずかん</span><button class="x-btn" id="endings-x" type="button" aria-label="エンディングずかんを閉じる">✕</button></div>
+            <div class="body">
+              <div class="big">回収したエンディング</div>
+              <div class="end-list" id="endings-list"></div>
+              <p class="msg">エンディングは全部で5種類あります</p>
+              <div class="btnrow"><button class="win-btn primary" id="endings-close" type="button">閉じる</button></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 釣られEND -->
+        <div class="overlay" id="tsuri-overlay">
+          <div class="tsuri-inner">
+            <div class="congrats">🎉 おめでとうございます 🎉</div>
+            <div class="rainbow"></div>
+            <p>景品の受け取りには、クレジットカード番号と<br>実家の住所と、おばあちゃんの旧姓が必要です。</p>
+            <div class="fake-form">カード番号： ＿＿＿＿-＿＿＿＿-＿＿＿＿<br>暗証番号： ＿＿＿＿<br>（※ 入力しちゃダメだよ）</div>
+            <button class="win-btn primary" id="tsuri-ok" type="button">反省する</button>
+          </div>
+        </div>
+
+        <!-- 結果画面 -->
+        <div class="overlay" id="result-overlay">
+          <div class="win">
+            <div class="titlebar"><span class="ttl">結果 — 赤い部屋チャレンジ</span></div>
+            <div class="body">
+              <div class="end-badge" id="result-badge">ENDING</div>
+              <div class="big" id="result-title"></div>
+              <p class="msg" id="result-msg"></p>
+              <table class="stats-table">
+                <tr><td>閉じた枚数</td><td id="stat-closes">0 枚</td></tr>
+                <tr><td>プレイ時間</td><td id="stat-time">0秒</td></tr>
+                <tr><td>ミスした回数</td><td id="stat-fake">0 回</td></tr>
+              </table>
+              <div class="result-actions">
+                <button class="win-btn primary share-primary-btn" id="share-btn" type="button">📸 画像つきでシェアする<small>文章と画像が いっしょに投稿されます</small></button>
+                <div class="result-subrow">
+                  <button class="win-btn" id="save-img-btn" type="button">カメラロールに保存</button>
+                  <button class="win-btn" id="retry-btn" type="button">もう一度遊ぶ</button>
+                </div>
+                <button class="text-only-link" id="share-text-only" type="button">画像なしでXに投稿する（文章のみ）</button>
+              </div>
+              <p class="msg" id="share-note" aria-live="polite" style="font-size:11px;color:#666"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 画像保存プレビュー：スマホで長押し→写真に保存するための画面 -->
+        <div class="overlay" id="image-preview-overlay" aria-hidden="true">
+          <div class="preview-box">
+            <div class="preview-title">この画像でシェアしよう！</div>
+            <div class="preview-steps">
+              <b>①</b> 下の画像を<b>長押し</b> → 「<b>写真に追加</b>」でカメラロールに保存<br>
+              <b>②</b> 「文をコピーしてXを開く」を押す<br>
+              <b>③</b> Xの投稿画面で、保存した画像を添付して投稿！
+            </div>
+            <img id="result-preview-img" alt="赤い部屋チャレンジのリザルト画像" />
+            <div class="preview-textbox"><span class="pt-label">投稿される文章</span><span id="preview-share-text"></span></div>
+            <div class="preview-actions">
+              <button class="win-btn primary" id="preview-share-btn" type="button">📸 画像つきでシェアする</button>
+              <button class="win-btn" id="preview-copy-btn" type="button">文をコピーしてXを開く</button>
+              <button class="win-btn" id="preview-close-btn" type="button">閉じる</button>
+            </div>
+            <p class="preview-hint" id="preview-note" aria-live="polite" style="margin-top:12px"></p>
+          </div>
+        </div>
+      </div>
+
+      <div id="crt" aria-hidden="true"><div class="vhs-noise"></div></div>
+
+      <div id="taskbar">
+        <button class="start-btn" id="start-btn" type="button">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="7" height="7" fill="#f65314"/><rect x="10" y="1" width="7" height="7" fill="#7fba00"/><rect x="1" y="10" width="7" height="7" fill="#00a4ef"/><rect x="10" y="10" width="7" height="7" fill="#ffb900"/></svg>
+          スタート
+        </button>
+        <div class="task-item"><span>🪟</span><span>赤い部屋チャレンジ</span></div>
+        <div class="tray"><span>閉じた数 <span class="cnt" id="tray-count">0</span></span><span id="clock">--:--</span></div>
+      </div>
+    </div>
+
+<script>
+(function () {
+'use strict';
+
+/* ================= ユーティリティ ================= */
+var $ = function (id) { return document.getElementById(id);};
+var desktop = $('desktop'), layer = $('popup-layer'), fx = $('fx-layer');
+var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function esc(s) {
+return String(s).replace(/[&<>"']/g, function (c) {
+return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+});
+}
+function rand(a, b) { return a + Math.random() * (b - a);}
+function randi(a, b) { return Math.floor(rand(a, b + 1));}
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)];}
+
+/* ================= 効果音（WebAudio） ================= */
+var AC = null;
+function ac() {
+if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)();} catch (e) { AC = null;}}
+if (AC && AC.state === 'suspended') { AC.resume();}
+return AC;
+}
+function tone(freq, dur, type, vol, delay) {
+var ctx = ac(); if (!ctx) return;
+var t = ctx.currentTime + (delay || 0);
+var o = ctx.createOscillator(), g = ctx.createGain();
+o.type = type || 'square'; o.frequency.value = freq;
+g.gain.setValueAtTime(vol || 0.05, t);
+g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+o.connect(g); g.connect(ctx.destination);
+o.start(t); o.stop(t + dur + 0.02);
+}
+function snd(name) {
+if (name === 'pop') { tone(660, 0.07, 'square', 0.04);}
+else if (name === 'close') { tone(440, 0.06, 'square', 0.04); tone(330, 0.08, 'square', 0.03, 0.05);}
+else if (name === 'error') { tone(196, 0.16, 'sawtooth', 0.06); tone(147, 0.2, 'sawtooth', 0.06, 0.1);}
+else if (name === 'ding') { tone(1046, 0.25, 'sine', 0.07); tone(1568, 0.35, 'sine', 0.05, 0.08);}
+else if (name === 'spawn') { tone(880, 0.05, 'square', 0.03);}
+else if (name === 'wedding') { [523, 659, 784, 1046, 784, 1046].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.07, i * 0.13);});}
+else if (name === 'dark') { tone(110, 0.7, 'sine', 0.09); tone(116, 0.7, 'sine', 0.07, 0.05);}
+}
+
+/* ================= 時計 ================= */
+function tickClock() {
+var d = new Date(), p = function (n) { return (n < 10? '0': '') + n;};
+$('clock').textContent = p(d.getHours()) + ':' + p(d.getMinutes());
+}
+tickClock(); setInterval(tickClock, 10000);
+
+/* ================= ゲーム状態 ================= */
+var S = null;
+function newState(name) {
+return {
+name: name, startedAt: Date.now(),
+closes: 0, fastCloses: 0, bodyClicks: 0, fakeClicks: 0,
+idleTotal: 0, chaseCaught: 0, proliferation: 0,
+stageIdx: 0, over: false, adHandled: null, adEventActive: false
+};
+}
+
+/* ステージ定義: 質問はどんどんウザくエスカレートする（ギミック約30種・本文はメイン文言のみ） */
+var STAGES = [
+{ type: 'normal', q: 'あなたは好きですか？'},
+{ type: 'normal', q: '本当に好きですか？'},
+{ type: 'normal', q: '本当に本当に<br>好きですか？'},
+{ type: 'escape', q: '捕まえられますか？'},
+{ type: 'normal', q: 'どこが好きですか？', gimmick: 'wobble'},
+{ type: 'tiny', q: '小さくても<br>閉じられますか？'},
+{ type: 'normal', q: '私のどこが<br>好きですか？', gimmick: 'blink'},
+{ type: 'fake', q: '見分けられますか？', fakes: 3},
+{ type: 'normal', q: '見えてますか？', ad: true},
+{ type: 'normal', q: '私だけを<br>見てますか？', gimmick: 'shrink'},
+{ type: 'escape', q: '着いてこられますか？', fast: true},
+{ type: 'normal', q: 'どこを見てますか？', gimmick: 'grow'},
+{ type: 'fake', q: 'どれが好きですか？', fakes: 5},
+{ type: 'tiny', q: 'これでも閉じられますか？', gimmick: 'fade-x'},
+{ type: 'normal', q: 'さかさまからでも<br>好きですか？', gimmick: 'flip'},
+{ type: 'normal', q: 'ねえねえ、<br>好きですか？', gimmick: 'bounce'},
+{ type: 'normal', q: '震えるほど<br>好きですか？', gimmick: 'vibrate'},
+{ type: 'normal', q: 'ななめからでも<br>好きですか？', gimmick: 'tilt'},
+{ type: 'normal', q: '鏡の中でも<br>好きですか？', gimmick: 'mirror'},
+{ type: 'normal', q: '大きくても<br>好きですか？', gimmick: 'giant'},
+{ type: 'normal', q: '細長くても<br>好きですか？', gimmick: 'narrow'},
+{ type: 'normal', q: '待てますか？', gimmick: 'delay-x'},
+{ type: 'normal', q: '暗くなっても<br>好きですか？', gimmick: 'dark'},
+{ type: 'escape', q: 'イライラしますか？', fast: true, gimmick: 'slide'},
+{ type: 'fake', q: '見つけられますか？', fakes: 4},
+{ type: 'normal', q: 'ふたりでも<br>好きですか？', gimmick: 'double'},
+{ type: 'tiny', q: 'ちっちゃくても<br>好きですか？'},
+{ type: 'normal', q: '入れ替わっても<br>気づきますか？', gimmick: 'swap-x'},
+{ type: 'normal', q: '本当に本当に本当に<br>好きですか？', gimmick: 'wobble'},
+{ type: 'final', q: '結婚してくれますか？'}
+];
+
+var blockers = {}; /* id -> true （閉じるまで次へ進めない窓） */
+var popupSeq = 0;
+var current = null; /* メインのポップアップ情報 */
+var idleTimer = null, idleShownAt = 0, idleStage = 0;
+
+/* ===== ステージ9・釣り広告イベント（裏カウント10秒・閉じるほど増殖） =====
+   タイマー表示は一切なし。広告出現と同時に裏で10秒カウントが始まる。
+   イベント中はポップアップを1枚閉じるたびに新しいミニ窓が2枚出現する。
+   10秒以内にイベント中の累計クローズが20枚に届けばクリア：
+   イベントで出現したポップアップを全部消して通常進行（次のステージ）へ戻る。
+   10秒経過時点で20枚未満なら増殖が進んで本家ENDへ直行。
+   カウント対象はイベント中に閉じた全ポップアップ
+   （増殖ミニ窓・隠れ窓・メイン窓・広告の✖を含む）。
+   開始時の同時出現：メイン窓（既出）＋広告1枚＋広告裏の隠れ窓1枚＋増殖ミニ窓5枚。 */
+var AD_EVENT_LIMIT_MS = 10000;
+var AD_EVENT_TARGET = 20;
+var AD_EVENT_MINIS = 5;
+var adEvent = null; /* { endsAt, timeoutId, closes } */
+
+function updateTray() { $('tray-count').textContent = S? S.closes: 0;}
+
+function addProliferation(n) {
+if (!S || S.over) return;
+/* 広告イベント中は通常の増殖カウンタで本家ENDを発動させない。
+   イベントの成否は「10秒で20枚」ルールだけで決める */
+if (S.adEventActive) return;
+S.proliferation += n;
+if (S.proliferation >= 150) { triggerHonke();}
+}
+
+/* 画面内クランプ：ポップアップの実測矩形（拡大縮小・回転などの変形後の
+   外接矩形）を使い、タイトルバーのボタン類（特に✖）を含む全体が
+   常にデスクトップ領域内に収まるよう left / top を補正する */
+function clampIntoView(el, margin) {
+if (!el || !el.parentNode) return;
+var m = (typeof margin === 'number')? margin: 2;
+var dr = desktop.getBoundingClientRect();
+var r = el.getBoundingClientRect();
+var dx = 0, dy = 0;
+if (r.width <= dr.width - m * 2) {
+if (r.left < dr.left + m) dx = dr.left + m - r.left;
+else if (r.right > dr.right - m) dx = dr.right - m - r.right;
+}
+if (r.height <= dr.height - m * 2) {
+if (r.top < dr.top + m) dy = dr.top + m - r.top;
+else if (r.bottom > dr.bottom - m) dy = dr.bottom - m - r.bottom;
+}
+if (dx) el.style.left = (parseFloat(el.style.left) + dx) + 'px';
+if (dy) el.style.top = (parseFloat(el.style.top) + dy) + 'px';
+}
+
+/* ================= ポップアップ生成 ================= */
+function spawnPopup(cfg) {
+var id = 'pop' + (++popupSeq);
+var el = document.createElement('div');
+el.className = 'win popup' + (cfg.mini? ' mini': '') + (cfg.cracked? ' cracked': '');
+if (cfg.gimmick === 'wobble') el.classList.add('g-wobble');
+if (cfg.gimmick === 'blink') el.classList.add('g-blink');
+if (cfg.gimmick === 'flip') el.classList.add('g-flip');
+if (cfg.gimmick === 'bounce') el.classList.add('g-bounce');
+if (cfg.gimmick === 'vibrate') el.classList.add('g-vibrate');
+if (cfg.gimmick === 'tilt') el.classList.add('g-tilt');
+if (cfg.gimmick === 'mirror') el.classList.add('g-mirror');
+if (cfg.gimmick === 'dark') el.classList.add('g-dark');
+if (cfg.gimmick === 'giant') el.classList.add('g-giant');
+if (cfg.gimmick === 'narrow') el.classList.add('g-narrow');
+el.id = id;
+
+var dw = desktop.clientWidth, dh = desktop.clientHeight;
+var w = cfg.mini? 196: (cfg.gimmick === 'giant'? Math.min(430, dw * 0.9): (cfg.gimmick === 'narrow'? 140: Math.min(340, dw * 0.88)));
+var x, y;
+if (cfg.pos) { x = cfg.pos.x; y = cfg.pos.y;}
+else if (cfg.mini) { x = rand(4, Math.max(5, dw - w - 6)); y = rand(4, Math.max(5, dh - 150));}
+else { x = Math.max(4, (dw - w) / 2 + rand(-46, 46)); y = Math.max(4, dh * 0.2 + rand(-24, 40));}
+el.style.left = x + 'px'; el.style.top = y + 'px';
+if (cfg.z) el.style.zIndex = cfg.z;
+
+var xClass = cfg.type === 'tiny'? 'x-btn tiny-x': 'x-btn';
+if (cfg.gimmick === 'fade-x') xClass += ' x-fading';
+if (cfg.gimmick === 'delay-x') xClass += ' x-hidden';
+var xInner = cfg.type === 'tiny'? '<span>✕</span>': '✕';
+var ttlText = cfg.title || (cfg.type === 'fake' || cfg.gimmick === 'swap-x'? '✕ はどれ？': 'あなたは好きですか？');
+var qPlain = String(cfg.q || '').replace(/<br\s*\/?>/gi, '').replace(/<[^>]+>/g, '');
+var qSingle = String(cfg.q || '').indexOf('<br') === -1;
+var qClass = 'q-text' + (qSingle? ' is-single': '') + ((qSingle && qPlain.length >= 8) || qPlain.length >= 11? ' is-long': '');
+el.innerHTML =
+'<div class="titlebar"><span class="ttl">' + esc(ttlText) + '</span>' +
+'<span class="win-btns"><button class="x-btn" type="button" tabindex="-1" aria-hidden="true">＿</button>' +
+'<button class="x-btn" type="button" tabindex="-1" aria-hidden="true">□</button>' +
+'<button class="' + xClass + '" type="button" aria-label="閉じる">' + xInner + '</button></span></div>' +
+'<div class="red-body"><div class="' + qClass + '">' + (cfg.q || '') + '</div></div>';
+
+layer.appendChild(el);
+snd(cfg.mini? 'spawn': 'pop');
+
+var info = {
+id: id, el: el, cfg: cfg, shownAt: Date.now(),
+escapes: 0, lastFlee: 0, closed: false, timers: []
+};
+blockers[id] = info;
+
+var xBtn = el.querySelector('.x-btn[aria-label="閉じる"]');
+xBtn.addEventListener('click', function (ev) {
+ev.stopPropagation();
+closePopup(info, 'x');
+});
+info.xBtn = xBtn;
+
+/* 装飾ボタン（最小化・最大化）は押すと揺れるだけ */
+var decoBtns = el.querySelectorAll('.x-btn[aria-hidden="true"]');
+for (var db = 0; db < decoBtns.length; db++) {
+decoBtns[db].addEventListener('click', function (ev) {
+ev.stopPropagation();
+el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+snd('error');
+});
+}
+
+/* 本体クリック（✕以外） */
+el.addEventListener('pointerdown', function (ev) {
+if (ev.target === xBtn || xBtn.contains(ev.target)) return;
+if (ev.target.classList && ev.target.classList.contains('fake-x')) return;
+if (ev.target.classList && ev.target.classList.contains('x-btn')) return;
+if (info.cfg.type === 'escape') { tryFlee(info, true); return;}
+if (!S || S.over) return;
+S.bodyClicks++;
+el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+if (cfg.type === 'tiny') {
+snd('error'); addProliferation(8);
+} else {
+addProliferation(6);
+}
+});
+
+/* ニセ✕（本物の✕の位置もランダムになる） */
+if (cfg.type === 'fake') { placeFakes(info);}
+
+/* 逃走タイプは接近検知＋何もしなくても自動で逃げ回る */
+if (cfg.type === 'escape') {
+info.isEscape = true;
+/* ユーザーが何も操作しなくても、✕を押すまで画面中を逃げ続ける */
+var fleeIv = setInterval(function () {
+if (info.closed || !S || S.over) { clearInterval(fleeIv); return; }
+tryFlee(info, true);
+}, 680);
+info.timers.push(fleeIv);
+}
+
+/* ===== ギミックの動作 ===== */
+var g = cfg.gimmick;
+if (g === 'delay-x') {
+info.timers.push(setTimeout(function () { xBtn.classList.remove('x-hidden'); snd('pop');}, 1400));
+}
+if (g === 'shrink' || g === 'grow' || g === 'slide') {
+var t0 = Date.now();
+var giv = setInterval(function () {
+if (info.closed ||!S || S.over) { clearInterval(giv); return;}
+var p = Math.min(1, (Date.now() - t0) / 7000);
+if (g === 'shrink') el.style.transform = 'scale(' + (1 - 0.32 * p) + ')';
+if (g === 'grow') el.style.transform = 'scale(' + (1 + 0.3 * p) + ')';
+if (g === 'slide') el.style.left = Math.max(2, Math.min(desktop.clientWidth - el.offsetWidth - 2, parseFloat(el.style.left) + Math.sin(Date.now() / 480) * 2.6)) + 'px';
+clampIntoView(el, 2);
+}, 50);
+info.timers.push(giv);
+}
+if (g === 'swap-x') {
+var swapped = false;
+var siv = setInterval(function () {
+if (info.closed ||!S || S.over) { clearInterval(siv); return;}
+swapped =!swapped;
+xBtn.style.transform = swapped? 'translateX(-76px)': '';
+}, 900);
+info.timers.push(siv);
+}
+if (g === 'double' &&!cfg.mini) {
+info.timers.push(setTimeout(function () {
+if (!S || S.over || info.closed) return;
+spawnPopup({ type: 'normal', q: '私も<br>好きですか？', pos: { x: Math.max(4, parseFloat(el.style.left) + 60), y: Math.max(4, parseFloat(el.style.top) + 90)}, z: 12});
+}, 450));
+}
+
+/* 表示直後に画面内へクランプ（出現アニメーション終了後にも再クランプ）。
+   ゆれ・跳ね系はアニメーションで外接矩形が広がるぶん余白を多めに取る */
+clampIntoView(el, (g === 'wobble' || g === 'bounce')? 14: (g === 'vibrate'? 6: 3));
+info.timers.push(setTimeout(function () { if (!info.closed) clampIntoView(el, 3);}, 240));
+
+/* メイン窓なら放置タイマー開始 */
+if (!cfg.mini) { current = info; startIdleWatch(info);}
+return info;
+}
+
+function placeFakes(info) {
+var body = info.el.querySelector('.red-body');
+var n = info.cfg.fakes || 3;
+var spots = [
+{ left: '6px', top: '6px'}, { right: '6px', top: '6px'},
+{ left: '6px', bottom: '6px'}, { right: '6px', bottom: '6px'},
+{ left: '44%', top: '38%'}
+];
+/* 本物の✕を、タイトルバー右上ではなくランダムな位置へ移す（右上固定にしない） */
+var realSpot = spots[randi(0, spots.length - 1)];
+var realBtn = info.xBtn;
+realBtn.classList.add('real-x-body');
+for (var rk in realSpot) realBtn.style[rk] = realSpot[rk];
+body.appendChild(realBtn);
+/* タイトルバー右上にはダミーの✕を置く */
+var dummy = document.createElement('button');
+dummy.type = 'button';
+dummy.className = 'x-btn';
+dummy.textContent = '✕';
+dummy.setAttribute('aria-label', '閉じるボタン（？）');
+info.el.querySelector('.win-btns').appendChild(dummy);
+var fakeSpots = spots.filter(function (s) { return s!== realSpot;});
+var allFakes = [dummy];
+for (var i = 0; i < n; i++) {
+var b = document.createElement('button');
+b.type = 'button';
+b.className = 'fake-x' + (i % 2? ' faded': '') + (i === 4? ' small': '');
+b.textContent = '✕';
+b.setAttribute('aria-label', '閉じるボタン（？）');
+var s = fakeSpots[i % fakeSpots.length];
+for (var k in s) b.style[k] = s[k];
+body.appendChild(b);
+allFakes.push(b);
+}
+allFakes.forEach(function (btn) {
+btn.addEventListener('click', function (ev) {
+ev.stopPropagation();
+if (!S || S.over || info.closed) return;
+S.fakeClicks++;
+snd('error');
+btn.textContent = 'ニセ';
+btn.disabled = true; btn.style.opacity = '.4';
+spawnMiniNear(info);
+addProliferation(15);
+});
+});
+}
+
+function spawnMiniNear(info) {
+if (!S || S.over) return;
+var r = info.el.getBoundingClientRect(), dr = desktop.getBoundingClientRect();
+spawnPopup({
+mini: true, title: 'あかいへや', q: 'あなたは好きですか？',
+cracked: S.proliferation >= 40,
+pos: {
+x: Math.min(Math.max(4, r.left - dr.left + rand(-70, 150)), Math.max(5, dr.width - 204)),
+y: Math.min(Math.max(4, r.top - dr.top + rand(-50, 110)), Math.max(5, dr.height - 160))
+},
+z: 20
+});
+}
+
+/* ================= 逃走ギミック ================= */
+function tryFlee(info, force) {
+if (!info || info.closed || info.cfg.type!== 'escape') return;
+var now = Date.now();
+if (now - info.lastFlee < 110) return;
+/* ✕を押されるまで、回数に関係なく逃げ続ける（自動停止なし） */
+info.lastFlee = now;
+info.escapes++;
+var dw = desktop.clientWidth, dh = desktop.clientHeight;
+var w = info.el.offsetWidth, h = info.el.offsetHeight;
+info.el.style.left = rand(2, Math.max(3, dw - w - 2)) + 'px';
+info.el.style.top = rand(2, Math.max(3, dh - h - 2)) + 'px';
+clampIntoView(info.el, 2);
+snd('spawn');
+}
+document.addEventListener('pointermove', function (ev) {
+if (!current || current.closed ||!current.isEscape || current.cfg.type!== 'escape') return;
+var r = current.el.getBoundingClientRect();
+var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+var d = Math.hypot(ev.clientX - cx, ev.clientY - cy);
+if (d < 105) tryFlee(current, false);
+});
+document.addEventListener('touchstart', function (ev) {
+if (!current || current.closed ||!current.isEscape || current.cfg.type!== 'escape') return;
+var t = ev.touches[0]; if (!t) return;
+var r = current.el.getBoundingClientRect();
+if (t.clientX > r.left - 24 && t.clientX < r.right + 24 && t.clientY > r.top - 24 && t.clientY < r.bottom + 24) {
+/* ✕ドンピシャのタップだけ通す。それ以外は回数に関係なく逃げ続ける */
+var xBtn = current.el.querySelector('.x-btn[aria-label="閉じる"]').getBoundingClientRect();
+var onX = t.clientX >= xBtn.left && t.clientX <= xBtn.right && t.clientY >= xBtn.top && t.clientY <= xBtn.bottom;
+if (!onX) { tryFlee(current, true);}
+}
+}, { passive: true});
+
+/* ================= 放置ウォッチ ================= */
+function startIdleWatch(info) {
+stopIdleWatch();
+idleShownAt = Date.now(); idleStage = 0;
+idleTimer = setInterval(function () {
+if (!S || S.over || info.closed) { stopIdleWatch(); return;}
+var sec = (Date.now() - idleShownAt) / 1000;
+if (sec >= 17 && idleStage === 0) {
+idleStage = 1;
+info.el.classList.remove('shake'); void info.el.offsetWidth; info.el.classList.add('shake');
+} else if (sec >= 25) {
+stopIdleWatch();
+triggerHouchi(info);
+}
+}, 500);
+}
+function stopIdleWatch() { if (idleTimer) { clearInterval(idleTimer); idleTimer = null;}}
+/* 操作している間は放置とみなさない：ギミックに時間がかかっても、
+   触っている限り放置タイマーはリセットされ、放置ENDにはならない */
+document.addEventListener('pointerdown', function () {
+if (current && !current.closed && S && !S.over) { idleShownAt = Date.now(); idleStage = 0;}
+}, true);
+
+/* ================= 閉じる処理 ================= */
+function closePopup(info, via) {
+if (!info || info.closed ||!S || S.over) return;
+info.closed = true;
+if (info.timers) info.timers.forEach(function (t) { clearInterval(t); clearTimeout(t);});
+delete blockers[info.id];
+var dt = Date.now() - info.shownAt;
+S.closes++;
+/* 広告イベント中は即閉じ（フラれる）判定を止める：速く閉じるのが正解のイベントのため */
+if (!S.adEventActive && !info.cfg.mini && dt < 700) S.fastCloses++;
+if (info.isEscape) S.chaseCaught++;
+snd('close');
+if (info.el.parentNode) info.el.parentNode.removeChild(info.el);
+if (current === info) { current = null; stopIdleWatch();}
+updateTray();
+/* 広告イベント中：1枚閉じるたびに2枚増える。20枚でクリア */
+if (S.adEventActive && adEvent) {
+adEvent.closes++;
+if (adEvent.closes >= AD_EVENT_TARGET) { succeedAdEvent(); return;}
+spawnAdEventMinis(2);
+return;
+}
+addProliferation(info.cfg.mini? 2: 1);
+if (S.over) return;
+
+/* 冷たい閉じ方を繰り返すとフラれる */
+if (!info.cfg.mini && S.fastCloses >= 6) { triggerFurareru(); return;}
+maybeAdvance();
+}
+
+function maybeAdvance() {
+if (!S || S.over) return;
+/* 広告イベント中は通常のステージ進行をしない（クリア／失敗でだけ抜ける） */
+if (S.adEventActive) return;
+for (var k in blockers) { return;} /* まだ閉じる窓が残っている */
+S.stageIdx++;
+setTimeout(nextStage, 260);
+}
+
+function nextStage() {
+if (!S || S.over) return;
+if (S.stageIdx >= STAGES.length) { triggerKekkon(); return;}
+var cfg = STAGES[S.stageIdx];
+spawnPopup(cfg);
+if (cfg.ad) { setTimeout(startAdEvent, 1100);}
+if (S.stageIdx === 9) {
+/* 増殖イベント：ひび割れミニ窓が湧く */
+setTimeout(function () {
+if (!S || S.over) return;
+desktop.classList.remove('glitch-flash'); void desktop.offsetWidth; desktop.classList.add('glitch-flash');
+snd('error');
+for (var i = 0; i < 7; i++) {
+(function (n) {
+setTimeout(function () { if (S &&!S.over) spawnPopup({ mini: true, title: '警告', q: 'あなたは好きですか？', cracked: true});}, n * 150);
+})(i);
+}
+addProliferation(14);
+}, 700);
+}
+}
+
+/* ================= 広告イベント（ステージ9：裏カウント10秒・閉じるほど増殖） =================
+   画面にタイマー・残り秒数・残り枚数・バーは一切表示しない。カウントは裏側だけ。 */
+function spawnAdEventMinis(n) {
+if (!S || S.over || !S.adEventActive) return;
+for (var i = 0; i < n; i++) {
+spawnPopup({ mini: true, title: '警告', q: 'あなたは好きですか？', cracked: true});
+}
+}
+function stopAdEventTimer() {
+if (adEvent && adEvent.timeoutId) clearTimeout(adEvent.timeoutId);
+adEvent = null;
+if (S) S.adEventActive = false;
+}
+function succeedAdEvent() {
+if (!S || S.over) return;
+/* 裏カウントを止めてイベント終了。イベントで出現したポップアップを全部消す */
+if (adEvent && adEvent.timeoutId) clearTimeout(adEvent.timeoutId);
+adEvent = null;
+S.adEventActive = false;
+stopIdleWatch();
+for (var k in blockers) {
+var b = blockers[k];
+if (b && b.timers) b.timers.forEach(function (t) { clearInterval(t); clearTimeout(t);});
+if (b && b.el && b.el.parentNode) b.el.parentNode.removeChild(b.el);
+}
+blockers = {}; current = null;
+hideAd('closed');
+layer.innerHTML = '';
+snd('ding');
+/* 通常進行へ：次のステージへ進む */
+S.stageIdx++;
+setTimeout(nextStage, 260);
+}
+function failAdEvent() {
+if (!S || S.over) { stopAdEventTimer(); return;}
+stopAdEventTimer();
+desktop.classList.remove('glitch-flash'); void desktop.offsetWidth; desktop.classList.add('glitch-flash');
+snd('error');
+S.proliferation = 150;
+triggerHonke();
+}
+function startAdEvent() {
+if (!S || S.over || S.adEventActive) return;
+S.adEventActive = true;
+/* 広告出現と同時に増殖が起きる */
+showAd();
+/* 広告の後ろに1枚隠す：広告（右下・幅322px）の内側にすっぽり収まる位置に置く。
+   広告は popup-layer より前面にあるため、この窓は広告を✕で閉じるまで見えず押せない。
+   広告を閉じるとその場に現れる。 */
+var dw = desktop.clientWidth, dh = desktop.clientHeight;
+spawnPopup({ mini: true, title: 'あかいへや', q: 'あなたは好きですか？',
+pos: { x: Math.max(4, dw - 322 + 63), y: Math.max(4, dh - 168)}, z: 15});
+/* 増殖ミニ窓を同時に出現させる */
+for (var i = 0; i < AD_EVENT_MINIS; i++) {
+spawnPopup({ mini: true, title: '警告', q: 'あなたは好きですか？', cracked: true});
+}
+/* 裏カウント10秒スタート（画面表示なし）。10秒で20枚に届かなければ本家ENDへ */
+adEvent = { endsAt: Date.now() + AD_EVENT_LIMIT_MS, timeoutId: null, closes: 0};
+adEvent.timeoutId = setTimeout(function () {
+if (!S || S.over || !adEvent) return;
+if (adEvent.closes >= AD_EVENT_TARGET) { succeedAdEvent(); return;}
+failAdEvent();
+}, AD_EVENT_LIMIT_MS);
+}
+
+/* ================= 広告ポップアップ ================= */
+function showAd() {
+if (!S || S.over) return;
+var ad = $('ad-pop');
+ad.classList.add('show'); ad.setAttribute('aria-hidden', 'false');
+blockers['ad'] = { id: 'ad', ad: true};
+snd('pop');
+}
+function hideAd(result) {
+var ad = $('ad-pop');
+ad.classList.remove('show'); ad.setAttribute('aria-hidden', 'true');
+if (blockers['ad']) delete blockers['ad'];
+if (S) S.adHandled = result;
+}
+$('ad-x').addEventListener('click', function (ev) {
+ev.stopPropagation();
+if (!S || S.over) return;
+S.closes++; updateTray(); snd('close');
+hideAd('closed');
+/* 広告の✖もイベント中のカウント対象。閉じたら2枚増殖（20枚到達時はクリア） */
+if (S.adEventActive && adEvent) {
+adEvent.closes++;
+if (adEvent.closes >= AD_EVENT_TARGET) { succeedAdEvent(); return;}
+spawnAdEventMinis(2);
+return;
+}
+maybeAdvance();
+});
+$('ad-body').addEventListener('click', function () {
+if (!S || S.over ||!$('ad-pop').classList.contains('show')) return;
+snd('error');
+hideAd('clicked');
+triggerTsuri();
+});
+
+/* ================= エンディング ================= */
+function clearAllPopups() {
+stopIdleWatch();
+stopAdEventTimer();
+for (var k in blockers) {
+var b = blockers[k];
+if (b && b.timers) b.timers.forEach(function (t) { clearInterval(t); clearTimeout(t);});
+if (b && b.el && b.el.parentNode) b.el.parentNode.removeChild(b.el);
+}
+blockers = {}; current = null;
+hideAd('clear');
+layer.innerHTML = '';
+}
+function fmtTime(ms) {
+var s = Math.floor(ms / 1000);
+return Math.floor(s / 60) + '分' + (s % 60) + '秒';
+}
+
+/* ================= エンディング図鑑（このセッションで回収した分） ================= */
+var END_DEFS = [
+{ kind: 'kekkon', icon: '💒', name: 'ご結婚おめでとうございます'},
+{ kind: 'furareru', icon: '💔', name: 'さようなら'},
+{ kind: 'honke', icon: '🪟', name: '赤い部屋'},
+{ kind: 'houchi', icon: '💤', name: '無視はキライ'},
+{ kind: 'tsuri', icon: '🐻', name: '釣られクマー'}
+];
+var collectedEndings = {};
+function renderEndings() {
+var n = 0, k;
+for (k in collectedEndings) if (collectedEndings[k]) n++;
+$('endings-count').textContent = n + ' / 5';
+var list = $('endings-list');
+list.innerHTML = '';
+END_DEFS.forEach(function (d) {
+var got = !!collectedEndings[d.kind];
+var row = document.createElement('div');
+row.className = 'end-row' + (got? '': ' locked');
+row.innerHTML = '<span class="end-ic">' + (got? d.icon: '？') + '</span>' +
+'<span class="end-name">' + (got? esc(d.name): '？？？？？') + '</span>' +
+'<span class="end-tag">' + (got? '回収済み': '未回収') + '</span>';
+list.appendChild(row);
+});
+}
+function openEndings() {
+renderEndings();
+$('endings-overlay').classList.add('show');
+try { snd('pop');} catch (e) {}
+}
+function closeEndings() {
+$('endings-overlay').classList.remove('show');
+try { snd('close');} catch (e) {}
+}
+var endingsIcon = $('endings-icon');
+if (endingsIcon) {
+endingsIcon.addEventListener('click', function (ev) {
+ev.stopPropagation();
+openEndings();
+});
+endingsIcon.addEventListener('touchend', function (ev) {
+if ($('endings-overlay').classList.contains('show')) return;
+ev.preventDefault();
+openEndings();
+}, { passive: false});
+}
+$('endings-close').addEventListener('click', closeEndings);
+var endingsX = $('endings-x');
+if (endingsX) endingsX.addEventListener('click', closeEndings);
+$('endings-overlay').addEventListener('click', function (ev) {
+if (ev.target === this) closeEndings();
+});
+renderEndings();
+
+/* ================= 結果カード画像（シェア用：ゲーム内の赤いポップアップそのもの。余白なし） ================= */
+var lastResult = null;
+var GAME_URL = 'https://yawaraka-occult.itch.io/akaiheya-challenge';
+var SHARE_DEFS = {
+kekkon: { label: '【END1】ご結婚おめでとうございます💐', msg: '赤い部屋での幸せな新婚生活が始まります！' },
+furareru: { label: '【END2】さようなら👋', msg: '閉じる速さも、愛のうち。もう少し優しく閉じてあげて。' },
+honke: { label: '【END3】赤い部屋🎈', msg: '赤い部屋は 好きですか？' },
+houchi: { label: '【END4】無視はキライ🥺', msg: '放置されたポップアップは、拗ねて、しょんぼりして、\n静かに消えました。たまには構ってあげてください。' },
+tsuri: { label: '【END5】釣られクマー🐻', msg: 'これがゲームでよかったですね。' }
+};
+function buildShareText() {
+if (!lastResult) return '';
+var d = SHARE_DEFS[lastResult.kind];
+var titleLine = d ? d.label : lastResult.title;
+var body = d ? d.msg : lastResult.msgPlain;
+return '🎈 #赤い部屋チャレンジ に挑戦しました🎈\n\n' + titleLine + '\n' + body + '\n\n#あなたは好きですか\n' + GAME_URL;
+}
+function makeResultImage() {
+if (!lastResult) return null;
+try {
+var cv = document.createElement('canvas');
+cv.width = 1200; cv.height = 630;
+var ctx = cv.getContext('2d');
+var W = 1200, H = 630, cx = 600;
+/* カード内の全テキストは、ゲーム内ポップアップ本文（.popup .q-text）と
+   同じ明朝フォントに統一する */
+var MINCHO = '"Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Mincho", "YuMincho", "MS PMincho", "ＭＳ Ｐ明朝", serif';
+/* ===== ゲーム内の赤いポップアップ（.win.popup）そのまま =====
+   余白・背景・外枠装飾は付けない。ポップアップ自体が画像全体になる。
+   .win のグレー枠＋ベベルをキャンバスの縁いっぱいに描く */
+ctx.fillStyle = '#c0c0c0'; ctx.fillRect(0, 0, W, H);
+/* .win の box-shadow ベベル: 外側 白 / 黒、内側 #dfdfdf / #808080 */
+ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, 3); ctx.fillRect(0, 0, 3, H);
+ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, H - 3, W, 3); ctx.fillRect(W - 3, 0, 3, H);
+ctx.fillStyle = '#dfdfdf'; ctx.fillRect(3, 3, W - 6, 3); ctx.fillRect(3, 3, 3, H - 6);
+ctx.fillStyle = '#808080'; ctx.fillRect(3, H - 6, W - 6, 3); ctx.fillRect(W - 6, 3, 3, H - 6);
+/* ===== タイトルバー（.popup .titlebar: 濃紺 #00004d ＋ 生成り文字） ===== */
+var tbX = 9, tbY = 9, tbW = W - 18, tbH = 64;
+ctx.fillStyle = '#00004d'; ctx.fillRect(tbX, tbY, tbW, tbH);
+ctx.fillStyle = '#efe9d2';
+ctx.font = '28px ' + MINCHO;
+ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+ctx.fillText('あなたは好きですか？', tbX + 16, tbY + tbH / 2 + 1);
+/* 右上ウィンドウボタン（最小化・最大化・✖）: ゲーム内 .x-btn と同じ見た目 */
+function drawWinBtn(bx, by, bw, bh, label) {
+ctx.fillStyle = '#c0c0c0'; ctx.fillRect(bx, by, bw, bh);
+ctx.fillStyle = '#ffffff'; ctx.fillRect(bx, by, bw, 2); ctx.fillRect(bx, by, 2, bh);
+ctx.fillStyle = '#0a0a0a'; ctx.fillRect(bx, by + bh - 2, bw, 2); ctx.fillRect(bx + bw - 2, by, 2, bh);
+ctx.fillStyle = '#dfdfdf'; ctx.fillRect(bx + 2, by + 2, bw - 4, 2); ctx.fillRect(bx + 2, by + 2, 2, bh - 4);
+ctx.fillStyle = '#808080'; ctx.fillRect(bx + 2, by + bh - 4, bw - 4, 2); ctx.fillRect(bx + bw - 4, by + 2, 2, bh - 4);
+ctx.fillStyle = '#000'; ctx.font = '600 24px ' + MINCHO;
+ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+ctx.fillText(label, bx + bw / 2, by + bh / 2 + 1);
+}
+var btnW = 54, btnH = 44, btnGap = 6;
+var btnY = tbY + (tbH - btnH) / 2;
+var btnX3 = tbX + tbW - 10 - btnW;
+var btnX2 = btnX3 - btnGap - btnW;
+var btnX1 = btnX2 - btnGap - btnW;
+drawWinBtn(btnX1, btnY, btnW, btnH, '＿');
+drawWinBtn(btnX2, btnY, btnW, btnH, '□');
+drawWinBtn(btnX3, btnY, btnW, btnH, '✕');
+/* ===== 本体（.popup .red-body: 真っ赤 #e60012 ＋ 黒文字） ===== */
+var rbX = 9, rbY = tbY + tbH, rbW = W - 18, rbH = H - 9 - rbY;
+ctx.fillStyle = '#e60012'; ctx.fillRect(rbX, rbY, rbW, rbH);
+ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+/* END表示は「END1」形式（「/5」は付けない） */
+var END_NUM = { kekkon: 1, furareru: 2, honke: 3, houchi: 4, tsuri: 5 };
+var endNum = END_NUM[lastResult.kind];
+if (!endNum) { var dm = String(lastResult.badge || '').match(/(\d+)/); endNum = dm ? dm[1] : ''; }
+var endLabel = 'END' + endNum;
+ctx.font = '600 32px ' + MINCHO;
+ctx.fillText(endLabel, cx, rbY + 56);
+/* エンド名：カードの主役として、ひと言・成績よりずっと大きく表示する。
+   長いタイトルは行幅に収まるまで段階的に縮小する */
+var titleSize = 96;
+ctx.font = '600 ' + titleSize + 'px ' + MINCHO;
+while (ctx.measureText(lastResult.title).width > 1060 && titleSize > 44) {
+titleSize -= 4;
+ctx.font = '600 ' + titleSize + 'px ' + MINCHO;
+}
+ctx.fillText(lastResult.title, cx, rbY + 164);
+/* ひと言：改行は文節単位。句読点（、 。 ！ ？）と空白の直後でのみ折り返し、
+   単語の途中で割らない（例 END4 は「…しょんぼりして、／静かに消えました。…」の2行）。
+   1文節だけでも行幅を超える場合のみ、その文節内を文字単位で割る（保険）。 */
+ctx.font = '600 31px ' + MINCHO;
+var maxW = 920;
+var srcText = String(lastResult.msgPlain || '').replace(/\s+/g, ' ').trim();
+var atoms = [], atom = '', ci;
+for (ci = 0; ci < srcText.length; ci++) {
+atom += srcText[ci];
+if ('、。」！？'.indexOf(srcText[ci]) !== -1 || srcText[ci] === ' ') { atoms.push(atom); atom = ''; }
+}
+if (atom) atoms.push(atom);
+var lines = [], line = '';
+function flushLine() { var t = line.replace(/\s+/g, ' ').trim(); if (t) lines.push(t); line = ''; }
+for (ci = 0; ci < atoms.length; ci++) {
+var piece = atoms[ci];
+if (line && ctx.measureText((line + piece).replace(/\s+/g, ' ').trim()).width > maxW) flushLine();
+if (!line && ctx.measureText(piece.replace(/\s+/g, ' ').trim()).width > maxW) {
+/* 保険：行幅を超える単独の文節だけ文字単位で分割する */
+var rest = piece.replace(/\s+/g, ' ').trim();
+while (rest && ctx.measureText(rest).width > maxW) {
+var cut = rest.length - 1;
+while (cut > 1 && ctx.measureText(rest.slice(0, cut)).width > maxW) cut--;
+lines.push(rest.slice(0, cut));
+rest = rest.slice(cut);
+}
+line = rest;
+} else {
+line += piece;
+}
+}
+flushLine();
+lines = lines.slice(0, 3);
+lines.forEach(function (ln, i) { ctx.fillText(ln, cx, rbY + 220 + i * 44); });
+/* 成績（3項目のみ）: ラベル左・数値右の表を本体中央に置く */
+var rows = [
+['閉じた枚数', lastResult.closes + ' 枚'],
+['プレイ時間', lastResult.time],
+['ミスした回数', lastResult.fake + ' 回']
+];
+var tableW = 620, tx0 = cx - tableW / 2, tx1 = cx + tableW / 2;
+var ty = rbY + 220 + lines.length * 44 + 26;
+rows.forEach(function (r, i) {
+var y = ty + i * 54;
+ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.setLineDash([2, 4]);
+ctx.beginPath(); ctx.moveTo(tx0, y + 16); ctx.lineTo(tx1, y + 16); ctx.stroke(); ctx.setLineDash([]);
+ctx.fillStyle = '#000'; ctx.textAlign = 'left'; ctx.font = '28px ' + MINCHO; ctx.fillText(r[0], tx0, y);
+ctx.textAlign = 'right'; ctx.font = '700 28px ' + MINCHO; ctx.fillText(r[1], tx1, y);
+});
+ctx.textAlign = 'left';
+return cv;
+} catch (e) { return null; }
+}
+var previewBlob = null;
+var previewObjectUrl = null;
+var previewFile = null;
+function setShareNote(text) {
+var sn = $('share-note'); if (sn) sn.textContent = text;
+}
+function triggerResultDownload(url, fileName) {
+var a = document.createElement('a');
+a.href = url;
+a.download = fileName;
+document.body.appendChild(a);
+a.click();
+setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 100);
+}
+function showImagePreview(blob, file) {
+previewBlob = blob;
+previewFile = file || null;
+if (previewObjectUrl) { try { URL.revokeObjectURL(previewObjectUrl); } catch (e) {} }
+previewObjectUrl = URL.createObjectURL(blob);
+var img = $('result-preview-img');
+img.src = previewObjectUrl;
+var pst = $('preview-share-text'); if (pst) pst.textContent = buildShareText();
+var ov = $('image-preview-overlay');
+ov.classList.add('show');
+ov.setAttribute('aria-hidden', 'false');
+var note = $('preview-note'); if (note) note.textContent = '';
+/* 共有APIが使える端末だけ「共有シート」ボタンを出す */
+var shareBtn = $('preview-share-btn');
+if (shareBtn) {
+var canShareFile = false;
+try { canShareFile = !!(navigator.canShare && previewFile && navigator.canShare({ files: [previewFile] }) && navigator.share); } catch (e) { canShareFile = false; }
+shareBtn.style.display = canShareFile ? '' : 'none';
+}
+setShareNote('シェア用の画像と文章を用意したよ。下の手順で投稿してね！');
+try { snd('ding'); } catch (e) {}
+}
+function copyTextToClipboard(text, done) {
+function fallback() {
+try {
+var ta = document.createElement('textarea');
+ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.select();
+document.execCommand('copy');
+if (ta.parentNode) ta.parentNode.removeChild(ta);
+} catch (e) {}
+if (done) done();
+}
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(text).then(function () { if (done) done(); }, fallback);
+} else { fallback(); }
+}
+function openXWithText() {
+window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(buildShareText()), '_blank', 'noopener');
+}
+function closeImagePreview() {
+var ov = $('image-preview-overlay');
+ov.classList.remove('show');
+ov.setAttribute('aria-hidden', 'true');
+}
+function shareResultFile(file, onDone, onCancel, onFail) {
+if (!file || !navigator.share) { if (onFail) onFail(); return; }
+var p;
+try { p = navigator.share({ files: [file], text: buildShareText(), title: '赤い部屋チャレンジ' }); } catch (e) { if (onFail) onFail(e); return; }
+if (p && p.then) {
+p.then(function () { if (onDone) onDone(); }).catch(function (err) {
+if (err && err.name === 'AbortError') { if (onCancel) onCancel(); }
+else if (onFail) onFail(err);
+});
+} else if (onDone) { onDone(); }
+}
+$('preview-close-btn').addEventListener('click', closeImagePreview);
+$('image-preview-overlay').addEventListener('click', function (ev) { if (ev.target === this) closeImagePreview(); });
+$('preview-share-btn').addEventListener('click', function () {
+if (!previewFile) return;
+shareResultFile(previewFile, function () {
+closeImagePreview();
+setShareNote('シェア画面でXを選ぶと、画像つきで投稿できるよ！');
+}, function () {
+var note2 = $('preview-note'); if (note2) note2.textContent = '';
+}, function () {
+var note3 = $('preview-note'); if (note3) note3.textContent = '共有シートが開けなかった…上の手順どおり、長押し保存→コピー→Xで投稿してね。';
+});
+});
+var previewCopyBtn = $('preview-copy-btn');
+if (previewCopyBtn) previewCopyBtn.addEventListener('click', function () {
+copyTextToClipboard(buildShareText(), function () {
+var note = $('preview-note'); if (note) note.textContent = '文章をコピーしたよ！Xが開くので、画像を添付してね。';
+openXWithText();
+});
+});
+function getResultBlobFile(cb) {
+var cv = makeResultImage();
+if (!cv) { setShareNote('画像の作成に失敗しました。'); return; }
+var fileName = 'akaiheya-challenge-result.png';
+if (!cv.toBlob) { cb(null, null, cv); return; }
+cv.toBlob(function (blob) {
+if (!blob) { cb(null, null, cv); return; }
+var file = null;
+try { file = new File([blob], fileName, { type: 'image/png' }); } catch (e) { file = null; }
+cb(blob, file, cv);
+}, 'image/png');
+}
+function isTouch() { return ('ontouchstart' in window) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 0); }
+/* カメラロールに保存：シェアとは役割を分ける。スマホでは長押しプレビューを直接開き、
+   「何をすれば写真に入るか」を画面上で明示する（共有シート経由の分かりにくさを避ける） */
+$('save-img-btn').addEventListener('click', function () {
+if (!lastResult) return;
+getResultBlobFile(function (blob, file, cv) {
+if (!blob) { triggerResultDownload(cv.toDataURL('image/png'), 'akaiheya-challenge-result.png'); setShareNote('画像を保存しました。'); return; }
+if (isTouch()) { showImagePreview(blob, file); return; }
+var url = URL.createObjectURL(blob);
+triggerResultDownload(url, 'akaiheya-challenge-result.png');
+setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 4000);
+setShareNote('画像をダウンロードしました。');
+try { snd('ding'); } catch (e) {}
+});
+});
+/* 画像つきシェア（主役）：ファイル＋文章を同時に渡す。
+   シェア画面でXを選べば画像付き投稿になり、「画像を保存」を選べばカメラロール保存にもなる。
+   対応しない／iframeでブロックされる環境では、長押し保存＋文コピー＋Xの手順ガイド（プレビュー）へ落とす。
+   PCでは画像をダウンロードし、文章付きでXを開いて「添付してね」と案内する */
+$('share-btn').addEventListener('click', function () {
+if (!lastResult) return;
+getResultBlobFile(function (blob, file, cv) {
+if (!blob || !file) {
+if (blob) { showImagePreview(blob, file); return; }
+copyTextToClipboard(buildShareText(), function () { openXWithText(); });
+return;
+}
+var canShareFile = false;
+try { canShareFile = !!(navigator.canShare && navigator.canShare({ files: [file], text: buildShareText() }) && navigator.share); } catch (e) { canShareFile = false; }
+if (!canShareFile) {
+try { canShareFile = !!(navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share); } catch (e) { canShareFile = false; }
+}
+if (canShareFile) {
+shareResultFile(file, function () {
+setShareNote('シェアありがとう！Xを選ぶと画像つきで投稿されるよ。');
+try { snd('ding'); } catch (e) {}
+}, function () { setShareNote(''); }, function () {
+if (isTouch()) { showImagePreview(blob, file); }
+else {
+var u = URL.createObjectURL(blob); triggerResultDownload(u, 'akaiheya-challenge-result.png');
+setTimeout(function () { try { URL.revokeObjectURL(u); } catch (e) {} }, 4000);
+setShareNote('画像をダウンロードしたよ。Xの投稿画面に添付してね！');
+openXWithText();
+}
+});
+return;
+}
+if (isTouch()) { showImagePreview(blob, file); return; }
+var url = URL.createObjectURL(blob);
+triggerResultDownload(url, 'akaiheya-challenge-result.png');
+setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 4000);
+setShareNote('画像をダウンロードしたよ。開いたXの投稿画面に、その画像を添付してね！');
+openXWithText();
+});
+});
+var textOnlyBtn = $('share-text-only');
+if (textOnlyBtn) textOnlyBtn.addEventListener('click', function () {
+if (!lastResult) return;
+openXWithText();
+});
+
+function showResult(kind, title, badge, msg) {
+S.over = true;
+collectedEndings[kind] = true;
+renderEndings();
+clearAllPopups();
+$('stat-closes').textContent = S.closes + ' 枚';
+$('stat-time').textContent = fmtTime(Date.now() - S.startedAt);
+$('stat-fake').textContent = S.fakeClicks + ' 回';
+$('result-badge').textContent = badge;
+$('result-title').textContent = title;
+$('result-msg').innerHTML = msg;
+var msgPlain = String(msg).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+var sn = $('share-note'); if (sn) sn.textContent = '';
+lastResult = { kind: kind, title: title, badge: badge, msg: msg, msgPlain: msgPlain, closes: S.closes, time: fmtTime(Date.now() - S.startedAt), fake: S.fakeClicks, chase: S.chaseCaught };
+$('result-overlay').classList.add('show');
+}
+
+function showDialog(title, big, msg, btnLabel, cb) {
+$('dialog-title').textContent = title;
+$('dialog-big').innerHTML = big;
+$('dialog-msg').innerHTML = msg;
+$('dialog-msg').style.display = msg? '': 'none';
+$('dialog-ok').textContent = btnLabel || 'OK';
+$('dialog-overlay').classList.add('show');
+$('dialog-ok').onclick = function () {
+$('dialog-overlay').classList.remove('show');
+snd('close');
+if (cb) cb();
+};
+}
+
+/* 1. 結婚END */
+function triggerKekkon() {
+if (!S || S.over) return;
+snd('wedding');
+if (!reduceMotion) {
+for (var i = 0; i < 22; i++) {
+var h = document.createElement('div');
+h.className = 'heart'; h.textContent = '♥';
+h.style.left = rand(0, 96) + '%';
+h.style.fontSize = rand(15, 30) + 'px';
+h.style.animationDuration = rand(1.8, 3.4) + 's';
+h.style.animationDelay = rand(0, 0.9) + 's';
+fx.appendChild(h);
+(function (el) { setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el);}, 4600);})(h);
+}
+}
+showDialog('メッセージ', '「私も、<span style="color:#d80000">好き</span>です」',
+'しつこい質問にも、逃げる窓にも、ちっちゃい ✕ にも。<br>最後まで丁寧に付き合ってくれたあなたへ。', '💒 結婚する', function () {
+showResult('kekkon', 'ご結婚おめでとうございます', 'END1',
+'赤い部屋での幸せな新婚生活が始まります。');
+});
+}
+
+/* 2. フラれるEND */
+function triggerFurareru() {
+if (!S || S.over) return;
+S.over = true; clearAllPopups();
+snd('error');
+showDialog('赤い部屋', '「私は、<span style="color:#555">嫌い</span>です」',
+'', '……', function () {
+S.over = false; /* showResult用に一時戻し */
+showResult('furareru', 'さようなら', 'END2',
+'閉じる速さも、愛のうち。<br>もう少し優しく閉じてあげて。');
+});
+}
+
+/* 3. 本家END（増殖と一本化） */
+function triggerHonke() {
+if (!S || S.over) return;
+S.over = true;
+stopIdleWatch();
+stopAdEventTimer();
+snd('dark');
+var count = 0, total = 110;
+var cols = Math.max(3, Math.floor(desktop.clientWidth / 150));
+var iv = setInterval(function () {
+count++;
+var el = document.createElement('div');
+el.className = 'win popup mini cracked';
+var cw = 196, chh = 132;
+var gx = (count - 1) % cols, gy = Math.floor((count - 1) / cols);
+var px = Math.min(desktop.clientWidth - cw - 2, gx * (cw - 26) + rand(-8, 8));
+var py = gy * (chh - 34) + rand(-6, 6);
+if (py + chh > desktop.clientHeight) { py = rand(0, Math.max(4, desktop.clientHeight - chh)); px = rand(0, Math.max(4, desktop.clientWidth - cw));}
+el.style.left = Math.max(0, px) + 'px';
+el.style.top = Math.max(0, py) + 'px';
+el.style.zIndex = 40 + count;
+el.innerHTML = '<div class="titlebar"><span class="ttl">あなたは好きですか？</span><span class="win-btns"><button class="x-btn" type="button">✕</button></span></div>' +
+'<div class="red-body"><div class="q-text">あなたは好きですか？</div></div>';
+layer.appendChild(el);
+clampIntoView(el, 0);
+snd('spawn');
+if (count >= total) { clearInterval(iv); setTimeout(showHonkeBig, 800);}
+}, reduceMotion? 6: 42);
+}
+
+/* 本家END：増殖のあと、中央に大きめのポップアップで問いかけてから名前一覧へ
+   増殖した大量のポップアップ（popup-layer内 z-index 最大150）を含む
+   他のどの要素にも埋もれないよう、#desktop 直下に最高の z-index で出す */
+function showHonkeBig() {
+var big = document.createElement('div');
+big.className = 'win popup cracked';
+big.id = 'honke-big';
+big.style.zIndex = '850';
+big.innerHTML = '<div class="titlebar"><span class="ttl">あなたは好きですか？</span><span class="win-btns"><button class="x-btn" type="button" tabindex="-1" aria-hidden="true">＿</button><button class="x-btn" type="button" tabindex="-1" aria-hidden="true">□</button><button class="x-btn" type="button" tabindex="-1" aria-hidden="true">✕</button></span></div>' +
+'<div class="red-body"><div class="q-text">赤い部屋は好きですか？</div></div>';
+desktop.appendChild(big);
+snd('dark');
+setTimeout(function () {
+if (big.parentNode) big.parentNode.removeChild(big);
+showNames();
+}, 3000);
+}
+
+var FAMILY = ['佐藤', '鈴木', '高橋', '田中', '伊藤', '渡辺', '山本', '中村', '小林', '加藤', '吉田', '山田', '佐々木', '山口', '松本', '井上', '木村', '林', '斎藤', '清水', '森', '池田', '橋本', '阿部', '石川', '前田', '藤田', '後藤', '岡田', '長谷川', '近藤', '坂本', '遠藤', '青木', '藤井', '西村', '福田', '太田', '三浦', '岡本', '松田', '中川', '中野', '原田', '小川', '竹内', '矢野', '島田', '谷口', '大野', '高田', '丸山', '今井', '河野', '藤原', '村上', '小野', '杉山', '宮崎', '大塚', '千葉', '久保', '松井', '岩崎', '桜井', '野口', '松尾', '菊地', '野村', '新井', '渡部', '岩本', '木下', '小島', '中島', '森田', '原', '柴田', '酒井', '工藤', '横山', '宮本', '内田', '高木', '安藤', '島津', '川口', '平野', '神田', '大西', '石田', '上田', '森下', '今村', '永井', '小池', '山下', '増田', '倉田', '黒田', '尾崎'];
+var GIVEN = ['健一', '翔太', '美咲', '陽菜', '蓮', '結衣', '大輝', '葵', '悠真', 'さくら', '拓海', '七海', '陸', 'ひなた', '蒼', '芽衣', '悠', '凛', '颯太', '花', '翼', '愛', '誠', '舞', '涼', '茜', '海斗', '楓', '隼人', '栞', '健太', '直樹', '裕子', '恵', '智子', '洋一', '修', '隆', '浩', '学', '剛', '勇', '徹', '聡', '淳', '亮', '圭', '航', '奏', '湊', '律', '樹', '駿', '碧', '翠', '澪', '紬', '詩', '歌', '音', '響', '奏太', '陽太', '晴太', '海翔', '空', '大地', '太陽', '月', '星', '虹', '雪', '雨', '風', '光', '希', '望', '夢', '心', '優', '優太', '優子', '美優', '美月', '美穂', '美紀', '美和', '里奈', '里美', '沙織', '沙希', '沙耶', '香織', '香', '彩', '彩乃', '彩香', '彩花', '綾', '綾乃', '綾香', '純', '純子', '純平', '潤', '潤一', '拓也', '拓真', '拓郎', '哲也', '哲郎', '哲', '徹也', '英樹', '英一', '英二', '秀樹', '秀一', '秀二', '秀', '明', '明美', '明子', '昭', '昭一', '晶', '晶子', '晃', '晃一', '光一', '光司', '光太', '光希', '輝', '輝一', '輝太', '輝夜', '照', '照美', '照子', '恵子', '恵美', '恵太', '恵一', '恵理', '恵梨', '恵那', '恵麻', '智', '智也', '智太', '智一', '智美', '智恵', '智香', '朋', '朋子', '朋美', '朋也', '朋太', '友', '友子', '友美', '友香', '友梨', '友奈', '友麻', '友萌', '友芽', '友歌', '千尋', '千夏', '千秋', '千春', '千里', '万里', '万桜', '一郎', '一太', '一輝', '一星', '二郎', '三郎', '四郎', '五郎', '七郎', '八郎', '大和', '大翔', '大空', '大介', '大輔', '小春', '小夏', '小秋', '小冬', '小雪', '小雨', '小花', '小鳥', '小梅', '小菊', '小蘭', '小桜', '小桃', '小杏', '小琴', '小笛', '春菜', '春香', '春花', '春樹', '春太', '春一', '春子', '春美', '春恵', '春乃', '夏菜', '夏香', '夏花', '夏樹', '夏太', '夏一', '夏子', '夏美', '夏恵', '夏乃', '秋菜', '秋香', '秋花', '秋樹', '秋太', '秋一', '秋子', '秋美', '秋恵', '秋乃', '冬菜', '冬香', '冬花', '冬樹', '冬太', '冬一', '冬子', '冬美', '冬恵', '冬乃'];
+
+var namesAutoTimer = null;
+function stopNamesAutoScroll() { if (namesAutoTimer) { clearInterval(namesAutoTimer); namesAutoTimer = null; } }
+function startNamesAutoScroll() {
+stopNamesAutoScroll();
+var sc = $('names-scroll');
+var lastTop = sc.scrollTop;
+var userStopped = false;
+function onUser() { userStopped = true; stopNamesAutoScroll(); cleanup(); }
+function onScroll() {
+if (sc.scrollTop < lastTop - 2) { onUser(); return; }
+lastTop = sc.scrollTop;
+}
+function cleanup() {
+sc.removeEventListener('wheel', onUser);
+sc.removeEventListener('touchmove', onUser);
+sc.removeEventListener('pointerdown', onUser);
+}
+sc.addEventListener('wheel', onUser, { passive: true });
+sc.addEventListener('touchmove', onUser, { passive: true });
+sc.addEventListener('pointerdown', onUser);
+sc.addEventListener('scroll', onScroll, { passive: true });
+namesAutoTimer = setInterval(function () {
+if (userStopped || !$('names-overlay').classList.contains('show')) { stopNamesAutoScroll(); cleanup(); return; }
+var max = sc.scrollHeight - sc.clientHeight;
+if (max <= 0) { stopNamesAutoScroll(); cleanup(); return; }
+if (sc.scrollTop >= max - 1) { stopNamesAutoScroll(); cleanup(); return; }
+/* 約3秒で一番下まで送る */
+sc.scrollTop = Math.min(max, sc.scrollTop + Math.max(1, max / 100));
+lastTop = sc.scrollTop;
+}, 30);
+}
+
+function showNames() {
+stopNamesAutoScroll();
+clearAllPopups();
+var list = $('names-list');
+list.innerHTML = '';
+list.style.transform = '';
+/* 下の名前の重複が目立たないよう、下の名前はシャッフルして重複なく順に割り当てる */
+var givenPool = GIVEN.slice();
+for (var si = givenPool.length - 1; si > 0; si--) { var sj = Math.floor(Math.random() * (si + 1)); var tmp = givenPool[si]; givenPool[si] = givenPool[sj]; givenPool[sj] = tmp; }
+var names = [];
+var used = {};
+var gi = 0;
+while (names.length < 220) {
+if (gi >= givenPool.length) {
+givenPool = GIVEN.slice();
+for (var ai = givenPool.length - 1; ai > 0; ai--) { var aj = Math.floor(Math.random() * (ai + 1)); var at = givenPool[ai]; givenPool[ai] = givenPool[aj]; givenPool[aj] = at; }
+gi = 0;
+}
+var nm2 = pick(FAMILY) + ' ' + givenPool[gi];
+gi++;
+if (used[nm2]) continue;
+used[nm2] = true; names.push(nm2);
+}
+/* 名前一覧の最後尾は固定順：ラスト＝プレイヤー名、ラストのひとつまえ＝泉 綾香、
+   ラストのふたつまえ＝雨灯 てとら（色は全員同じ黒） */
+names.push('雨灯 てとら');
+names.push('泉 綾香');
+names.push(S.name);
+names.forEach(function (nm) {
+var d = document.createElement('div');
+d.textContent = nm;
+list.appendChild(d);
+});
+$('names-overlay').classList.add('show');
+$('names-scroll').scrollTop = 0;
+snd('dark');
+setTimeout(function () { $('names-ok').style.visibility = 'visible';}, 3500);
+setTimeout(function () { startNamesAutoScroll(); }, 600);
+}
+$('names-ok').addEventListener('click', function () {
+stopNamesAutoScroll();
+$('names-overlay').classList.remove('show');
+S.over = false;
+showResult('honke', '赤い部屋', 'END3',
+'赤い部屋は 好きですか？');
+});
+
+/* 4. 放置END */
+function triggerHouchi(info) {
+if (!S || S.over) return;
+S.over = true;
+var q = null;
+if (info && info.el) {
+q = info.el.querySelector('.q-text');
+if (q) q.innerHTML = '無視ですか？';
+}
+snd('error');
+setTimeout(function () {
+if (q) q.innerHTML = '…もう、いいです。';
+setTimeout(function () {
+S.over = false;
+showResult('houchi', '無視はキライ', 'END4',
+'放置されたポップアップは、<br>拗ねて、しょんぼりして、<br>静かに消えました。<br>たまには構ってあげてください。');
+}, 1900);
+}, 2200);
+}
+
+/* 5. 釣られEND */
+function triggerTsuri() {
+if (!S || S.over) return;
+S.over = true; clearAllPopups();
+$('tsuri-overlay').classList.add('show');
+}
+$('tsuri-ok').addEventListener('click', function () {
+$('tsuri-overlay').classList.remove('show');
+S.over = false;
+showResult('tsuri', '釣られクマー', 'END5',
+'これがゲームでよかったですね。');
+});
+
+/* ================= ログイン / 開始 ================= */
+function startGame() {
+var name = $('name-input').value.trim();
+if (!name) name = 'あなた';
+S = newState(name);
+updateTray();
+$('login-wrap').style.display = 'none';
+desktop.classList.add('logged-in');
+snd('ding');
+setTimeout(nextStage, 650);
+}
+$('login-btn').addEventListener('click', startGame);
+$('name-input').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') startGame();});
+$('cancel-btn').addEventListener('click', function () {
+snd('error');
+$('login-err').textContent = 'キャンセルはできません';
+});
+$('start-btn').addEventListener('click', function () {
+snd('error');
+if (!S) { $('login-err').textContent = 'まずはログインしてください。'; return;}
+showDialog('スタート', 'スタートメニュー', '中身は、このゲームだけです。<br>あとは全部、赤い部屋です。', '閉じる', null);
+});
+$('retry-btn').addEventListener('click', function () {
+$('result-overlay').classList.remove('show');
+$('names-overlay').classList.remove('show');
+$('tsuri-overlay').classList.remove('show');
+clearAllPopups();
+S = newState(S? S.name: 'あなた');
+updateTray();
+setTimeout(nextStage, 500);
+});
+
+/* 初期フォーカス */
+setTimeout(function () { try { $('name-input').focus();} catch (e) {}}, 300);
+})();
+</script>
+</body>
+</html>
